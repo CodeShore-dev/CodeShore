@@ -1,4 +1,4 @@
-import type { JobFilterSnapshot } from '@codeshore/shared-utils';
+import { JOB_REMOTE_TYPE_LABELS, type JobFilterSnapshot } from '@codeshore/shared-utils';
 
 import { toWanInt } from '../../utils/format';
 
@@ -46,6 +46,12 @@ function describeLocations(snapshot: JobFilterSnapshot): string | null {
   return `地點:${snapshot.selectedLocations.join(', ')}`;
 }
 
+function describeRemoteTypes(snapshot: JobFilterSnapshot): string | null {
+  const remoteTypes = snapshot.remoteTypes ?? [];
+  if (remoteTypes.length === 0) return null;
+  return `遠端:${remoteTypes.map(v => JOB_REMOTE_TYPE_LABELS[v]).join(', ')}`;
+}
+
 function describeIncludedCompanies(snapshot: JobFilterSnapshot): string | null {
   const names = snapshot.companyFilters.filter(entry => entry.mode === 'include').map(entry => entry.name);
   if (names.length === 0) return null;
@@ -77,6 +83,7 @@ function buildFragments(snapshot: JobFilterSnapshot, techLabelsById: Map<string,
     describeSalaryMode(snapshot),
     describeSalaryAmount(snapshot),
     describeLocations(snapshot),
+    describeRemoteTypes(snapshot),
     describeIncludedCompanies(snapshot),
     describeExcludedCompanies(snapshot),
   ].filter((fragment): fragment is string => fragment !== null);
@@ -105,6 +112,7 @@ export function isFilterSnapshotEmpty(snapshot: JobFilterSnapshot): boolean {
     snapshot.salaryAmount.type === '' &&
     snapshot.salaryAmount.amount === null &&
     snapshot.selectedLocations.length === 0 &&
+    (snapshot.remoteTypes ?? []).length === 0 &&
     snapshot.selectedTags.length === 0 &&
     snapshot.excludedTags.length === 0
   );

@@ -15,6 +15,7 @@ export interface ComparableJobFields {
   location?: string;
   salary?: string;
   closed?: boolean;
+  remote_type?: string;
 }
 
 export function hasJobFieldsChanged(

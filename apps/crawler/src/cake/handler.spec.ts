@@ -2,9 +2,9 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { CrawlRouterConfig } from '@codeshore/crawler-core';
 
-import { JobDetailOnHTML, JobOnAPI, JobsAPIResponse } from './@types';
-import { PersistItem } from '../persistence';
 import { ExistingJob, RequireToCrawlJob } from '../@types';
+import { PersistItem } from '../persistence';
+import { JobDetailOnHTML, JobOnAPI, JobsAPIResponse } from './@types';
 
 // Task 5.2 (Cake mirror of 104): `cake/handler.ts` was switched from calling
 // `createCrawlRouter` directly to calling `@codeshore/sync-core`'s
@@ -41,8 +41,7 @@ const { createCrawlRouterMock } = vi.hoisted(() => ({
 // this package, so it's reimplemented inline rather than really imported.
 vi.mock('@codeshore/crawler-core', () => ({
   createCrawlRouter: createCrawlRouterMock,
-  getIdFromUrl: (url: string) =>
-    new URL(url).pathname.split('/').filter(Boolean).slice(-1)[0],
+  getIdFromUrl: (url: string) => new URL(url).pathname.split('/').filter(Boolean).slice(-1)[0],
 }));
 
 // `persistence.ts` constructs `JobService`/`CompanyService`/`JobKeywordService`/
@@ -169,9 +168,7 @@ function buildJobsAPIResponseFixture(
   };
 }
 
-function buildDetailFixture(
-  overrides: Partial<JobDetailOnHTML> = {},
-): JobDetailOnHTML {
+function buildDetailFixture(overrides: Partial<JobDetailOnHTML> = {}): JobDetailOnHTML {
   return {
     description: '負責後端服務開發與維運',
     salary: '月薪 70,000 元以上',
@@ -198,10 +195,7 @@ describe('cake/handler.ts createHandler (post sync-core migration)', () => {
     createCrawlRouterMock.mockReturnValue(FAKE_CRAWL_ROUTER_RESULT);
   });
 
-  async function loadPassedConfig(
-    allGroupKeywords: string[] = [],
-    useUiFilters = false,
-  ) {
+  async function loadPassedConfig(allGroupKeywords: string[] = [], useUiFilters = false) {
     const { createHandler } = await import('./handler');
     createHandler(allGroupKeywords, undefined, undefined, useUiFilters);
 
@@ -234,8 +228,7 @@ describe('cake/handler.ts createHandler (post sync-core migration)', () => {
     // reproducing the pre-migration resolveExisting's Supabase query shape.
     const existingMap = await passedConfig.resolveExisting();
     expect(fetchAllMock).toHaveBeenCalledWith({
-      select:
-        'id, updated_at, created_at, title, description, location, salary, salary_manual, closed',
+      select: 'id, updated_at, created_at, title, description, location, salary, salary_manual, closed',
     });
     expect(existingMap.get('job-existing')).toEqual({
       id: 'job-existing',
@@ -268,10 +261,7 @@ describe('cake/handler.ts createHandler (post sync-core migration)', () => {
       status: 'completed',
     });
 
-    expect(createJobSourceURLsMock).toHaveBeenCalledWith(
-      'https://www.cake.me/api/client/v1/jobs/search?page=1',
-      3,
-    );
+    expect(createJobSourceURLsMock).toHaveBeenCalledWith('https://www.cake.me/api/client/v1/jobs/search?page=1', 3);
     expect(upsertJobSourceURLMock).toHaveBeenCalledWith(
       'https://www.cake.me/api/client/v1/jobs/search?page=1',
       1,
@@ -296,16 +286,10 @@ describe('cake/handler.ts createHandler (post sync-core migration)', () => {
   it('matchListResponse identifies the Cake list API URL exactly as before', async () => {
     const passedConfig = await loadPassedConfig();
 
-    expect(
-      passedConfig.matchListResponse(
-        'https://www.cake.me/api/client/v1/jobs/search?page=1',
-      ),
-    ).toBe(true);
-    expect(
-      passedConfig.matchListResponse(
-        'https://www.cake.me/companies/cust-001/jobs/senior-backend-engineer',
-      ),
-    ).toBe(false);
+    expect(passedConfig.matchListResponse('https://www.cake.me/api/client/v1/jobs/search?page=1')).toBe(true);
+    expect(passedConfig.matchListResponse('https://www.cake.me/companies/cust-001/jobs/senior-backend-engineer')).toBe(
+      false,
+    );
   });
 
   it('parsePagination/extractItems/resolveBatchSize extract the same fields from a realistic Cake API response fixture as before', async () => {
@@ -372,9 +356,7 @@ describe('cake/handler.ts createHandler (post sync-core migration)', () => {
 
   it('detailPageWaitSelector/extractDetailOnHTML are passed through unchanged from cake/utils.ts', async () => {
     const passedConfig = await loadPassedConfig();
-    expect(passedConfig.detailPageWaitSelector).toBe(
-      '[class^=ContentSection-module-scss-module__][class$=__content]',
-    );
+    expect(passedConfig.detailPageWaitSelector).toBe('[class$=_contentSection] [class$=_content]');
     expect(typeof passedConfig.extractDetailOnHTML).toBe('function');
   });
 
@@ -398,8 +380,7 @@ describe('cake/handler.ts createHandler (post sync-core migration)', () => {
     expect(result?.job).toMatchObject({
       id: 'senior-backend-engineer',
       title: '資深後端工程師',
-      detail_link:
-        'https://www.cake.me/companies/cust-001/jobs/senior-backend-engineer',
+      detail_link: 'https://www.cake.me/companies/cust-001/jobs/senior-backend-engineer',
       location: '台北市信義區',
       description: '負責後端服務開發與維運\nTags: 後端, Node.js',
       company_id: 'cust-001',
@@ -475,9 +456,7 @@ describe('cake/handler.ts createHandler (post sync-core migration)', () => {
   // used above).
   describe('standalone exported parsePagination/extractItems', () => {
     it('parsePagination computes pagination fields directly from a Cake API response, importable outside createHandler', async () => {
-      const { parsePagination: standaloneParsePagination } = await import(
-        './handler'
-      );
+      const { parsePagination: standaloneParsePagination } = await import('./handler');
       const response = buildJobsAPIResponseFixture({
         currentPage: 4,
         totalPages: 7,
@@ -492,9 +471,7 @@ describe('cake/handler.ts createHandler (post sync-core migration)', () => {
     });
 
     it('extractItems tags each raw Cake item with its id from path, importable outside createHandler', async () => {
-      const { extractItems: standaloneExtractItems } = await import(
-        './handler'
-      );
+      const { extractItems: standaloneExtractItems } = await import('./handler');
       const response = buildJobsAPIResponseFixture({
         data: [
           buildJobOnAPIFixture({ path: 'senior-backend-engineer' }),
@@ -513,6 +490,29 @@ describe('cake/handler.ts createHandler (post sync-core migration)', () => {
         id: 'frontend-engineer',
         path: 'frontend-engineer',
       });
+    });
+
+    it('extractItems drops external jobs (no path / no company page) instead of letting transformItem throw for the whole page', async () => {
+      const { extractItems: standaloneExtractItems } = await import('./handler');
+      // Shape of the real `job_source: 'external'` item seen in a Cake
+      // search response: no `path`, no `page`.
+      const external = {
+        ...buildJobOnAPIFixture({ path: 'unused' }),
+        job_source: 'external',
+        path: undefined,
+        page: undefined,
+      } as unknown as JobOnAPI;
+      const response = buildJobsAPIResponseFixture({
+        data: [
+          buildJobOnAPIFixture({ path: 'backend-engineer' }),
+          external,
+          buildJobOnAPIFixture({ path: 'frontend-engineer' }),
+        ],
+      });
+
+      const items = standaloneExtractItems(response);
+
+      expect(items.map(x => x.id)).toEqual(['backend-engineer', 'frontend-engineer']);
     });
   });
 });

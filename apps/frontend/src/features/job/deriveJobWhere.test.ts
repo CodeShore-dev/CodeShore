@@ -107,4 +107,15 @@ describe('deriveJobWhere', () => {
       location: { in: '(台北,新竹)' },
     });
   });
+
+  it('builds a remote_type in.(...) for selected remote types', () => {
+    expect(
+      deriveJobWhere({ ...base, remoteTypes: ['full', 'partial'] }),
+    ).toEqual({ remote_type: { in: '(full,partial)' } });
+  });
+
+  it('adds no remote_type condition when remoteTypes is empty or missing', () => {
+    expect(deriveJobWhere({ ...base, remoteTypes: [] })).toEqual({});
+    expect(deriveJobWhere(base)).toEqual({});
+  });
 });

@@ -119,6 +119,7 @@ export type Database = {
           location: string
           max_salary: number
           min_salary: number
+          remote_type: string | null
           salary: string
           salary_manual: boolean
           salary_type: string
@@ -136,6 +137,7 @@ export type Database = {
           location: string
           max_salary: number
           min_salary: number
+          remote_type?: string | null
           salary: string
           salary_manual?: boolean
           salary_type: string
@@ -153,6 +155,7 @@ export type Database = {
           location?: string
           max_salary?: number
           min_salary?: number
+          remote_type?: string | null
           salary?: string
           salary_manual?: boolean
           salary_type?: string
@@ -670,6 +673,7 @@ export type Database = {
           location: string | null
           max_salary: number | null
           min_salary: number | null
+          remote_type: string | null
           salary: string | null
           salary_type: string | null
           tech_mappings: string[] | null
@@ -883,6 +887,7 @@ export type Database = {
           min_salary: number
           preference_reason: string
           preference_updated_at: string
+          remote_type: string
           salary: string
           salary_type: string
           tech_mappings: string[]
@@ -904,6 +909,7 @@ export type Database = {
           location: string
           max_salary: number
           min_salary: number
+          remote_type: string | null
           salary: string
           salary_manual: boolean
           salary_type: string
@@ -936,6 +942,7 @@ export type Database = {
           location: string | null
           max_salary: number | null
           min_salary: number | null
+          remote_type: string | null
           salary: string | null
           salary_type: string | null
           tech_mappings: string[] | null

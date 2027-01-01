@@ -1,4 +1,5 @@
 import { KeywordGroup } from './keyword-group.@types';
+import { JobRemoteType } from './supabase.@types';
 import { Database } from './supabase.schema';
 import { Modify, NonNull } from './utils.@types';
 
@@ -24,6 +25,8 @@ export namespace SupabaseJobView {
       created_at: Date;
       crawled_at: Date;
       keyword_groups: KeywordGroup[];
+      /** NULL = 尚未判定（見 `JobRemoteType`）。 */
+      remote_type: JobRemoteType | null;
       /**
        * Only present when rows come from get_jobs_by_preference
        * (the liked / disliked lists); reflects when the current

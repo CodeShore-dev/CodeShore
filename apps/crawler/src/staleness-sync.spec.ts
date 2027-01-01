@@ -103,17 +103,13 @@ describe('staleness-sync.ts createJobStalenessSyncConfig', () => {
     it('resolves the 104 detail URL to its hostname', async () => {
       const { createJobStalenessSyncConfig } = await import('./staleness-sync');
       const config = createJobStalenessSyncConfig([]);
-      expect(config.resolveHost('https://www.104.com.tw/job/job-001')).toBe(
-        'www.104.com.tw',
-      );
+      expect(config.resolveHost('https://www.104.com.tw/job/job-001')).toBe('www.104.com.tw');
     });
 
     it('resolves the Cake detail URL to its hostname', async () => {
       const { createJobStalenessSyncConfig } = await import('./staleness-sync');
       const config = createJobStalenessSyncConfig([]);
-      expect(config.resolveHost('https://www.cake.me/companies/x/jobs/y')).toBe(
-        'www.cake.me',
-      );
+      expect(config.resolveHost('https://www.cake.me/companies/x/jobs/y')).toBe('www.cake.me');
     });
   });
 
@@ -123,9 +119,7 @@ describe('staleness-sync.ts createJobStalenessSyncConfig', () => {
       const config = createJobStalenessSyncConfig([]);
       const host = config.resolveHost('https://www.104.com.tw/job/job-001');
 
-      expect(config.waitSelectorForHost(host)).toBe(
-        '.job-description__content',
-      );
+      expect(config.waitSelectorForHost(host)).toBe('.job-description__content');
       expect(typeof config.extractDetailForHost(host)).toBe('function');
     });
 
@@ -134,9 +128,7 @@ describe('staleness-sync.ts createJobStalenessSyncConfig', () => {
       const config = createJobStalenessSyncConfig([]);
       const host = config.resolveHost('https://www.cake.me/companies/x/jobs/y');
 
-      expect(config.waitSelectorForHost(host)).toBe(
-        '[class^=ContentSection-module-scss-module__][class$=__content]',
-      );
+      expect(config.waitSelectorForHost(host)).toBe('[class$=_contentSection] [class$=_content]');
       expect(typeof config.extractDetailForHost(host)).toBe('function');
     });
 
@@ -145,9 +137,7 @@ describe('staleness-sync.ts createJobStalenessSyncConfig', () => {
       const config = createJobStalenessSyncConfig([]);
       const host = config.resolveHost('https://unknown.example.com/job/1');
 
-      expect(() => config.waitSelectorForHost(host)).toThrow(
-        /Unknown detail link host/,
-      );
+      expect(() => config.waitSelectorForHost(host)).toThrow(/Unknown detail link host/);
     });
 
     it('throws for an unknown host in extractDetailForHost, matching reCrawlJobs original throw behavior', async () => {
@@ -155,9 +145,7 @@ describe('staleness-sync.ts createJobStalenessSyncConfig', () => {
       const config = createJobStalenessSyncConfig([]);
       const host = config.resolveHost('https://unknown.example.com/job/1');
 
-      expect(() => config.extractDetailForHost(host)).toThrow(
-        /Unknown detail link host/,
-      );
+      expect(() => config.extractDetailForHost(host)).toThrow(/Unknown detail link host/);
     });
   });
 
@@ -166,9 +154,7 @@ describe('staleness-sync.ts createJobStalenessSyncConfig', () => {
       const { createJobStalenessSyncConfig } = await import('./staleness-sync');
       const config = createJobStalenessSyncConfig([]);
       const job = buildJob({ detail_link: 'https://www.104.com.tw/job/xyz' });
-      expect(config.resolveDetailUrl(job)).toBe(
-        'https://www.104.com.tw/job/xyz',
-      );
+      expect(config.resolveDetailUrl(job)).toBe('https://www.104.com.tw/job/xyz');
     });
   });
 
@@ -369,6 +355,64 @@ describe('staleness-sync.ts createJobStalenessSyncConfig', () => {
       expect(result.entity.crawled_at).not.toEqual(job.crawled_at);
     });
 
+    describe('remote_type', () => {
+      const sameContent = {
+        description: '原始職缺描述',
+        salary: '月薪 60,000 元以上',
+        location: '台北市信義區',
+      };
+
+      it('back-fills remote_type on a job that has none yet, without moving updated_at', async () => {
+        const { createJobStalenessSyncConfig } = await import('./staleness-sync');
+        const config = createJobStalenessSyncConfig([]);
+        const originalUpdatedAt = new Date('2026-01-01T00:00:00.000Z');
+        const job = buildJob({ remote_type: null, updated_at: originalUpdatedAt });
+
+        const result = config.diffAndBuildUpdate(job, { ...sameContent, remote: '部分遠端，Hybrid' });
+
+        expect(result.action).toBe('unchanged');
+        expect(result.entity.remote_type).toBe('partial');
+        expect(result.entity.updated_at).toEqual(originalUpdatedAt);
+      });
+
+      it('treats a remote_type change on a job that already has one as a real update', async () => {
+        const { createJobStalenessSyncConfig } = await import('./staleness-sync');
+        const config = createJobStalenessSyncConfig([]);
+        const originalUpdatedAt = new Date('2026-01-01T00:00:00.000Z');
+        const job = buildJob({ remote_type: 'none', updated_at: originalUpdatedAt });
+
+        const result = config.diffAndBuildUpdate(job, { ...sameContent, remote: '完全遠端' });
+
+        expect(result.action).toBe('update');
+        expect(result.entity.remote_type).toBe('full');
+        expect(result.entity.updated_at).not.toEqual(originalUpdatedAt);
+      });
+
+      it('maps an empty remote text to "none"', async () => {
+        const { createJobStalenessSyncConfig } = await import('./staleness-sync');
+        const config = createJobStalenessSyncConfig([]);
+        const job = buildJob({ remote_type: 'none' });
+
+        const result = config.diffAndBuildUpdate(job, { ...sameContent, remote: '' });
+
+        expect(result.action).toBe('unchanged');
+        expect(result.entity.remote_type).toBe('none');
+      });
+
+      it('keeps the stored remote_type when the page has no remote information', async () => {
+        const { createJobStalenessSyncConfig } = await import('./staleness-sync');
+        const config = createJobStalenessSyncConfig([]);
+        const job = buildJob({ remote_type: 'full' });
+
+        const missing = config.diffAndBuildUpdate(job, { ...sameContent, remote: null });
+        const omitted = config.diffAndBuildUpdate(job, sameContent);
+
+        expect(missing.action).toBe('unchanged');
+        expect(missing.entity.remote_type).toBe('full');
+        expect(omitted.entity.remote_type).toBe('full');
+      });
+    });
+
     it('does not mutate the input entity object', async () => {
       const { createJobStalenessSyncConfig } = await import('./staleness-sync');
       const config = createJobStalenessSyncConfig([]);
@@ -414,15 +458,10 @@ describe('staleness-sync.ts createJobStalenessSyncConfig', () => {
 
       await config.onBatchReady([updateResult.entity, unchangedResult.entity]);
 
-      expect(jobUpsertMock).toHaveBeenCalledWith([
-        updateResult.entity,
-        unchangedResult.entity,
-      ]);
+      expect(jobUpsertMock).toHaveBeenCalledWith([updateResult.entity, unchangedResult.entity]);
       // JobKeywordService.upsert should only be called with the changed job.
       expect(jobKeywordUpsertMock).toHaveBeenCalledTimes(1);
-      expect(jobKeywordUpsertMock).toHaveBeenCalledWith([
-        expect.objectContaining({ id: 'job-changed' }),
-      ]);
+      expect(jobKeywordUpsertMock).toHaveBeenCalledWith([expect.objectContaining({ id: 'job-changed' })]);
     });
 
     it('does not call JobKeywordService.upsert when no entity in the batch came from the "update" branch', async () => {
@@ -455,9 +494,7 @@ describe('staleness-sync.ts createJobStalenessSyncConfig', () => {
         error: { message: `Could not find the 'avg_salary' column of 'job' in the schema cache` },
       });
 
-      await expect(config.onBatchReady([result.entity])).rejects.toThrow(
-        /Could not find the 'avg_salary' column/,
-      );
+      await expect(config.onBatchReady([result.entity])).rejects.toThrow(/Could not find the 'avg_salary' column/);
     });
   });
 
@@ -475,9 +512,7 @@ describe('staleness-sync.ts createJobStalenessSyncConfig', () => {
         orders: { column: string; ascending: boolean }[];
         select: string;
       };
-      expect(callArg.orders).toEqual([
-        { column: 'avg_salary', ascending: false },
-      ]);
+      expect(callArg.orders).toEqual([{ column: 'avg_salary', ascending: false }]);
       expect(callArg.select).toBe('id');
       // Matches the current cutoff calculation: `dayjs().subtract(1, 'day').toDate()`,
       // serialized via `.toISOString()` (UTC), with no local-midnight

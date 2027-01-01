@@ -175,6 +175,34 @@ describe('cookRawJob (pure transform, pre-migration behavior preserved)', () => 
   });
 });
 
+describe('cookRawJob remote_type', () => {
+  it.each([
+    ["完全遠端", 'full'],
+    ["部分遠端，Hybrid Working Model", 'partial'],
+    ['', 'none'],
+  ] as const)('classifies detail.remote %j as %s', (remote, expected) => {
+    const job = {
+      ...buildJobOnAPIFixture(),
+      ...buildRequireToCrawlJobFields(),
+    };
+
+    const entry = cookRawJob(job, buildDetailFixture({ remote }));
+
+    expect(entry.job.remote_type).toBe(expected);
+  });
+
+  it('leaves remote_type null when the page had no remote information', () => {
+    const job = {
+      ...buildJobOnAPIFixture(),
+      ...buildRequireToCrawlJobFields(),
+    };
+
+    const entry = cookRawJob(job, buildDetailFixture({ remote: null }));
+
+    expect(entry.job.remote_type).toBeNull();
+  });
+});
+
 // Task 3.1: `crawled_at`/`updated_at` split per design.md §6.3 一般爬取路徑.
 // `crawled_at` always advances to "now" on every re-process; `updated_at`
 // only advances when `hasJobFieldsChanged` detects a real content diff

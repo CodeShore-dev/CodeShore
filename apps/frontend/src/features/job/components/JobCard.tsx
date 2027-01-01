@@ -19,6 +19,7 @@ import {
 } from './JobDescriptionHighlighter';
 import { JobHandoffCTA } from './JobHandoffCTA';
 import { JobKeywordGroups } from './JobKeywordGroups';
+import { JobRemoteBadge } from './JobRemoteBadge';
 import { JobTechChips } from './JobTechChips';
 import { JobTechPopover } from './JobTechPopover';
 
@@ -163,6 +164,11 @@ export function JobCard({ job = {}, loading, crawl }: JobCardProps) {
                   </span>
                   {job.salary}
                 </span>
+                <JobRemoteBadge
+                  remoteType={job.remote_type}
+                  iconSize="18px"
+                  className="flex items-center gap-1.5 font-medium"
+                />
                 <div className="ml-auto flex items-center gap-3">
                   {job.id && (
                     <JobCrawlPanel jobId={job.id} crawl={crawl} />

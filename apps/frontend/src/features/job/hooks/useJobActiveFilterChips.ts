@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
 
+import { JOB_REMOTE_TYPE_LABELS } from '@codeshore/shared-utils';
+
 import { useTechsQuery } from '../../keyword/queries';
 import { useKeywordFilterStore } from '../../keyword/keywordFilterStore';
 import { deriveLocationChipGroups } from '../deriveLocationChipGroups';
@@ -13,6 +15,7 @@ export type ChipKind =
   | 'operator'
   | 'salary'
   | 'location'
+  | 'remote'
   | 'search';
 
 export interface Chip {
@@ -45,11 +48,13 @@ export function useJobActiveFilterChips() {
   const salaryFilter = useJobFilterStore(s => s.salaryFilter);
   const salaryAmount = useJobFilterStore(s => s.salaryAmount);
   const selectedLocations = useJobFilterStore(s => s.selectedLocations);
+  const remoteTypes = useJobFilterStore(s => s.remoteTypes);
   const setSearchText = useJobFilterStore(s => s.setSearchText);
   const removeCompanyFilter = useJobFilterStore(s => s.removeCompanyFilter);
   const setSalaryFilter = useJobFilterStore(s => s.setSalaryFilter);
   const setSalaryAmount = useJobFilterStore(s => s.setSalaryAmount);
   const setSelectedLocations = useJobFilterStore(s => s.setSelectedLocations);
+  const setRemoteTypes = useJobFilterStore(s => s.setRemoteTypes);
 
   const selectedTags = useKeywordFilterStore(s => s.selectedTags);
   const excludedTags = useKeywordFilterStore(s => s.excludedTags);
@@ -181,6 +186,15 @@ export function useJobActiveFilterChips() {
         }
       }
     }
+    for (const remoteType of remoteTypes) {
+      list.push({
+        key: `remote-${remoteType}`,
+        group: '遠端',
+        label: JOB_REMOTE_TYPE_LABELS[remoteType],
+        kind: 'remote',
+        remove: () => setRemoteTypes(remoteTypes.filter(v => v !== remoteType)),
+      });
+    }
     if (salaryFilter !== 'none') {
       list.push({
         key: 'salaryFilter',
@@ -209,6 +223,7 @@ export function useJobActiveFilterChips() {
     selectedLocations,
     locationGroupsList,
     expandedCounties,
+    remoteTypes,
     salaryFilter,
     salaryAmountLabel,
     groupLabelMap,
@@ -224,6 +239,7 @@ export function useJobActiveFilterChips() {
     (selectedTags.length > 1 && keywordOperator === 'or' ? 1 : 0) +
     excludedTags.length +
     locationGroupsList.length +
+    remoteTypes.length +
     (salaryFilter !== 'none' ? 1 : 0) +
     (salaryAmountLabel ? 1 : 0);
 

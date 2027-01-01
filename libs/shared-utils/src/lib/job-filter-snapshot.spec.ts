@@ -106,4 +106,20 @@ describe('normalizeFilterSnapshot', () => {
       originalExcludedTags,
     );
   });
+
+  it('sorts remoteTypes and drops an empty remoteTypes, so old snapshots without the field still match', () => {
+    const withRemote = normalizeFilterSnapshot({
+      ...baseSnapshot(),
+      remoteTypes: ['partial', 'full'],
+    });
+    expect(withRemote.remoteTypes).toEqual(['full', 'partial']);
+
+    const legacy = normalizeFilterSnapshot(baseSnapshot());
+    const emptyRemote = normalizeFilterSnapshot({
+      ...baseSnapshot(),
+      remoteTypes: [],
+    });
+    expect(emptyRemote).toEqual(legacy);
+    expect('remoteTypes' in emptyRemote).toBe(false);
+  });
 });

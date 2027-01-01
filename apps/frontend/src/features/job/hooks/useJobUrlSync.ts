@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router';
 
+import { isJobRemoteType } from '@codeshore/shared-utils';
+
 import { useKeywordFilterStore } from '../../keyword/keywordFilterStore';
 import { useJobFilterStore } from '../jobFilterStore';
 
@@ -54,6 +56,11 @@ export function useJobUrlSync() {
     }
     const locations = q.get('locations');
     if (locations) job.setSelectedLocations(locations.split(','));
+    const remote = q.get('remote');
+    if (remote) {
+      const remoteTypes = remote.split(',').filter(isJobRemoteType);
+      if (remoteTypes.length) job.setRemoteTypes(remoteTypes);
+    }
     const companies = q.get('companies');
     const notCompanies = q.get('notCompanies');
     if (companies || notCompanies) {
@@ -91,6 +98,7 @@ export function useJobUrlSync() {
   const searchText = useJobFilterStore(s => s.searchText);
   const companyFilters = useJobFilterStore(s => s.companyFilters);
   const selectedLocations = useJobFilterStore(s => s.selectedLocations);
+  const remoteTypes = useJobFilterStore(s => s.remoteTypes);
   const listViewPreference = useJobFilterStore(s => s.listViewPreference);
   const page = useJobFilterStore(s => s.page);
   const selectedJobId = useJobFilterStore(s => s.selectedJobId);
@@ -117,6 +125,7 @@ export function useJobUrlSync() {
     if (selectedLocations.length) {
       next.set('locations', selectedLocations.join(','));
     }
+    if (remoteTypes.length) next.set('remote', remoteTypes.join(','));
     const includeNames = companyFilters
       .filter(entry => entry.mode === 'include')
       .map(entry => entry.name);
@@ -138,6 +147,7 @@ export function useJobUrlSync() {
     searchText,
     companyFilters,
     selectedLocations,
+    remoteTypes,
     listViewPreference,
     page,
     selectedJobId,

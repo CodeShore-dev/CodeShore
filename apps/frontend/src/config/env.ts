@@ -20,6 +20,12 @@ interface AppEnv {
    * 由 VITE_GA_MEASUREMENT_ID 環境變數注入；未設定時為空字串，Analytics 元件會停用追蹤。
    */
   readonly gaMeasurementId: string;
+  /**
+   * 本機自架版的登入方式（infra/selfhost）：登入頁只顯示「本機登入」，
+   * 走 backend 的 /api/auth/local-login，不經過 OAuth。
+   * 由 VITE_LOCAL_LOGIN=true 在 build 時開啟；正式環境的部署都不會設定。
+   */
+  readonly localLogin: boolean;
 }
 
 const parseAdminEmails = (raw: string): string[] =>
@@ -37,4 +43,5 @@ export const env: AppEnv = {
   supabaseAnonKey: import.meta.env.VITE_SUPABASE_ANON_KEY,
   siteUrl: import.meta.env.VITE_SITE_URL ?? 'https://codeshore.dev',
   gaMeasurementId: import.meta.env.VITE_GA_MEASUREMENT_ID ?? '',
+  localLogin: import.meta.env.VITE_LOCAL_LOGIN === 'true',
 };

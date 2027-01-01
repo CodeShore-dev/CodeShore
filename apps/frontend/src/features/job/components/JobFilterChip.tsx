@@ -6,6 +6,7 @@ const chipClass: Record<ChipKind, string> = {
   operator: 'bg-[#003d92]/15 text-[#003d92]',
   salary: 'bg-[#003d92]/15 text-[#003d92]',
   location: 'bg-[#003d92]/15 text-[#003d92]',
+  remote: 'bg-[#003d92]/15 text-[#003d92]',
   search: 'bg-[#003d92]/15 text-[#003d92]',
 };
 

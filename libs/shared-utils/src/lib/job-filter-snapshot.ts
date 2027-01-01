@@ -1,3 +1,5 @@
+import type { JobRemoteType } from '@codeshore/data-types';
+
 export type CompanyFilterMode = 'include' | 'exclude';
 
 export interface JobFilterSnapshotCompanyEntry {
@@ -17,6 +19,11 @@ export interface JobFilterSnapshot {
   selectedTags: string[];
   excludedTags: string[];
   techOperator: 'and' | 'or';
+  /**
+   * 遠端工作型態篩選。可省略:這個欄位之前存下的快照沒有它,與空陣列同義
+   * (不限)。
+   */
+  remoteTypes?: JobRemoteType[];
 }
 
 function compareCompanyFilters(
@@ -41,8 +48,14 @@ function compareCompanyFilters(
 export function normalizeFilterSnapshot(
   snapshot: JobFilterSnapshot,
 ): JobFilterSnapshot {
+  // An empty `remoteTypes` is dropped, so a snapshot saved before the field
+  // existed and a new snapshot with no remote filter normalize the same.
+  const { remoteTypes, ...rest } = snapshot;
   return {
-    ...snapshot,
+    ...rest,
+    ...(remoteTypes && remoteTypes.length > 0
+      ? { remoteTypes: [...remoteTypes].sort() }
+      : {}),
     searchText: snapshot.searchText.trim(),
     companyFilters: [...snapshot.companyFilters]
       .map(entry => ({ ...entry }))

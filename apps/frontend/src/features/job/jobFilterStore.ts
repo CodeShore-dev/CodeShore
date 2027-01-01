@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 
+import type { JobRemoteType } from '@codeshore/data-types';
+
 import type {
   CompanyFilterEntry,
   CompanyFilterMode,
@@ -16,6 +18,8 @@ interface JobFilterState {
   salaryFilter: 'none' | 'excluding' | 'only';
   salaryAmount: { type: 'month' | 'year' | ''; amount: number | null };
   selectedLocations: string[];
+  // 遠端工作型態篩選;空陣列 = 不限。
+  remoteTypes: JobRemoteType[];
   sort: 'salary' | 'recent';
   page: number;
   listViewPreference: 'like' | 'dislike' | null;
@@ -33,6 +37,7 @@ interface JobFilterState {
     amount: number | null;
   }) => void;
   setSelectedLocations: (v: string[]) => void;
+  setRemoteTypes: (v: JobRemoteType[]) => void;
   setSort: (v: 'salary' | 'recent') => void;
   setPage: (v: number) => void;
   setListViewPreference: (v: 'like' | 'dislike' | null) => void;
@@ -50,6 +55,7 @@ export const useJobFilterStore = create<JobFilterState>((set, get) => ({
   salaryFilter: 'none',
   salaryAmount: { type: '', amount: null },
   selectedLocations: [],
+  remoteTypes: [],
   sort: 'salary',
   page: 1,
   listViewPreference: null,
@@ -90,6 +96,7 @@ export const useJobFilterStore = create<JobFilterState>((set, get) => ({
   setSalaryFilter: v => set({ salaryFilter: v, page: 1 }),
   setSalaryAmount: v => set({ salaryAmount: v, page: 1 }),
   setSelectedLocations: v => set({ selectedLocations: v, page: 1 }),
+  setRemoteTypes: v => set({ remoteTypes: v, page: 1 }),
   setSort: v => set({ sort: v, page: 1 }),
   setPage: v => set({ page: v }),
   // Switching tabs resets the reason filter to 「全部」 (req 7.5).
@@ -104,6 +111,7 @@ export const useJobFilterStore = create<JobFilterState>((set, get) => ({
       salaryFilter: 'none',
       salaryAmount: { type: '', amount: null },
       selectedLocations: [],
+      remoteTypes: [],
       sort: 'salary',
       page: 1,
       listViewPreference: null,

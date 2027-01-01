@@ -2,7 +2,7 @@ import dayjs from 'dayjs';
 
 import type { SupabaseTable } from '@codeshore/data-types';
 import { JobKeywordService, JobService, MvJobService } from '@codeshore/data-utils';
-import { parseKeywordsOut, parseSalary } from '@codeshore/shared-utils';
+import { parseKeywordsOut, parseRemoteType, parseSalary } from '@codeshore/shared-utils';
 import type { StalenessSyncConfig } from '@codeshore/sync-core';
 
 import {
@@ -27,6 +27,8 @@ export type StalenessJobDetail = {
   description: string;
   salary: string;
   location: string;
+  /** 遠端工作原文;`null`/省略 = 頁面上找不到,保留既有 `remote_type`。 */
+  remote?: string | null;
 };
 
 /**
@@ -66,10 +68,10 @@ export function createJobStalenessSyncConfig(
      */
     async fetchStaleEntities(): Promise<SupabaseTable.Job[]> {
       const todayDayjs = dayjs();
-      const oneDayAgo = todayDayjs.subtract(1, 'day').toDate();
+      const oneHourAgo = todayDayjs.subtract(1, 'hour').toDate();
       const resolvedWhere = {
         ...where,
-        crawled_at: { lt: oneDayAgo.toISOString() },
+        crawled_at: { lt: oneHourAgo.toISOString() },
       };
       // `mv_job` 只用來篩選/排序(`avg_salary` 是 mv 才有的計算欄位),實際要
       // 拿去比對/寫回的資料一律回頭向 `JobService` 撈原始 `job` 表資料——
@@ -176,6 +178,15 @@ export function createJobStalenessSyncConfig(
         location: detail.location,
         ...(entity.salary_manual ? {} : { salary: detail.salary }),
       };
+      // remote_type:頁面上找不到遠端資訊(`null`)時保留既有值。既有值是 NULL
+      // (新增欄位前就存在的職缺)時,這次寫入只是回填,不算內容異動,所以只有
+      // 兩側都有值時才放進比對,避免回填讓所有職缺的 `updated_at` 一起前移。
+      const freshRemoteType = parseRemoteType(detail.remote);
+      const remoteType = freshRemoteType ?? entity.remote_type ?? null;
+      if (freshRemoteType !== null && entity.remote_type) {
+        previousComparable.remote_type = entity.remote_type;
+        freshComparable.remote_type = freshRemoteType;
+      }
       const changed = hasJobFieldsChanged(previousComparable, freshComparable);
 
       if (changed) {
@@ -196,6 +207,7 @@ export function createJobStalenessSyncConfig(
             description: detail.description,
             location: detail.location,
             ...salaryUpdate,
+            remote_type: remoteType,
             crawled_at: now,
             updated_at: now,
             closed: false,
@@ -209,6 +221,7 @@ export function createJobStalenessSyncConfig(
         action: 'unchanged',
         entity: {
           ...entity,
+          remote_type: remoteType,
           crawled_at: now,
           updated_at: entity.updated_at,
           closed: false,

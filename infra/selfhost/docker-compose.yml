@@ -1,0 +1,181 @@
+# 最小自架 Supabase：只跑 CodeShore 用得到的 4 個元件
+#   db    Postgres 17
+#   rest  PostgREST（supabase-js 的 .from() / .rpc() 打這裡）
+#   auth  GoTrue（supabase-js 的 .auth.* 打這裡）
+#   proxy Caddy，把 /rest/v1 與 /auth/v1 分給上面兩個（取代 Kong）
+#
+# 使用方式見同資料夾的 README.md。
+
+name: codeshore-selfhost
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: postgres
+      # 給 init/00-roles.sh 用，替各角色設同一組密碼
+      ROLE_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./init/00-roles.sh:/docker-entrypoint-initdb.d/00-roles.sh:ro
+    ports:
+      - '127.0.0.1:${DB_PORT:-54322}:5432'
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'postgres']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  auth:
+    image: supabase/gotrue:${GOTRUE_VERSION:-v2.164.0}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: 9999
+      API_EXTERNAL_URL: ${API_EXTERNAL_URL}
+
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_NAMESPACE: auth
+      GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${POSTGRES_PASSWORD}@db:5432/postgres?search_path=auth
+
+      GOTRUE_SITE_URL: ${SITE_URL}
+      GOTRUE_URI_ALLOW_LIST: ${ADDITIONAL_REDIRECT_URLS}
+      GOTRUE_DISABLE_SIGNUP: ${DISABLE_SIGNUP:-false}
+
+      GOTRUE_JWT_SECRET: ${JWT_SECRET}
+      GOTRUE_JWT_EXP: ${JWT_EXPIRY:-3600}
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+
+      # GoTrue 在 proxy 後面的路徑是 /auth/v1；email 連結與 magic link 要帶這個前綴，否則 404
+      GOTRUE_MAILER_URLPATHS_INVITE: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_CONFIRMATION: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_RECOVERY: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_EMAIL_CHANGE: /auth/v1/verify
+
+      # email / password
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: 'true'
+      GOTRUE_MAILER_AUTOCONFIRM: ${MAILER_AUTOCONFIRM:-false}
+      GOTRUE_SMTP_HOST: ${SMTP_HOST}
+      GOTRUE_SMTP_PORT: ${SMTP_PORT:-587}
+      GOTRUE_SMTP_USER: ${SMTP_USER}
+      GOTRUE_SMTP_PASS: ${SMTP_PASS}
+      GOTRUE_SMTP_ADMIN_EMAIL: ${SMTP_ADMIN_EMAIL}
+      GOTRUE_SMTP_SENDER_NAME: ${SMTP_SENDER_NAME:-CodeShore}
+
+      # OAuth：authStore.ts 用到 google 與 github
+      GOTRUE_EXTERNAL_GOOGLE_ENABLED: ${GOOGLE_ENABLED:-false}
+      GOTRUE_EXTERNAL_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+      GOTRUE_EXTERNAL_GOOGLE_SECRET: ${GOOGLE_SECRET}
+      GOTRUE_EXTERNAL_GOOGLE_REDIRECT_URI: ${API_EXTERNAL_URL}/auth/v1/callback
+      GOTRUE_EXTERNAL_GITHUB_ENABLED: ${GITHUB_ENABLED:-false}
+      GOTRUE_EXTERNAL_GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID}
+      GOTRUE_EXTERNAL_GITHUB_SECRET: ${GITHUB_SECRET}
+      GOTRUE_EXTERNAL_GITHUB_REDIRECT_URI: ${API_EXTERNAL_URL}/auth/v1/callback
+    healthcheck:
+      test: ['CMD', 'wget', '--no-verbose', '--tries=1', '--spider', 'http://localhost:9999/health']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  rest:
+    image: postgrest/postgrest:${POSTGREST_VERSION:-v12.2.3}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${POSTGRES_PASSWORD}@db:5432/postgres
+      PGRST_DB_SCHEMAS: public
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_JWT_SECRET: ${JWT_SECRET}
+      PGRST_DB_USE_LEGACY_GUCS: 'false'
+
+  proxy:
+    image: caddy:2.8-alpine
+    restart: unless-stopped
+    depends_on:
+      - auth
+      - rest
+    ports:
+      - '${PROXY_PORT:-8000}:8000'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+
+  # 前後端單體：NestJS 同時 serve 前端靜態檔與 /api。打開 http://localhost:8080
+  #   docker compose up -d --build app     （改了程式碼要重 build）
+  app:
+    build:
+      context: ../..
+      dockerfile: infra/selfhost/Dockerfile.app
+      args:
+        # 瀏覽器端用的網址，所以是 host 上的 localhost，不是 container 內的 proxy
+        VITE_SUPABASE_URL: ${API_EXTERNAL_URL}
+        VITE_SUPABASE_ANON_KEY: ${ANON_KEY}
+        VITE_ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+        # 有設 LOCAL_LOGIN_EMAIL 才開本機登入；前端與 backend 必須一起開或一起關
+        VITE_LOCAL_LOGIN: ${LOCAL_LOGIN_EMAIL:+true}
+    restart: unless-stopped
+    depends_on:
+      auth:
+        condition: service_healthy
+      rest:
+        condition: service_started
+      proxy:
+        condition: service_started
+    environment:
+      NODE_ENV: production
+      # backend 在 container 內，走 compose 網路直接打 proxy
+      SUPABASE_URL: http://proxy:8000
+      SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      # 本機登入：按下登入就以這個帳號登入，不經過 OAuth（見 apps/backend/src/features/auth/local-login.ts）。
+      # 誰連得到 8080 就能用這個帳號登入，所以 ports 只綁 127.0.0.1。
+      LOCAL_LOGIN_EMAIL: ${LOCAL_LOGIN_EMAIL:-}
+      REPO: codeshore-selfhost
+    ports:
+      # 預設只給本機。要讓同一個 Wi-Fi 的手機連進來，.env 設 APP_BIND=0.0.0.0（見 README「從 Wi-Fi 連進來」）
+      - '${APP_BIND:-127.0.0.1}:${APP_PORT:-8080}:8080'
+
+  # 一次性：把 supabase/schema.sql 灌進 public。
+  # 要等 auth 跑完自己的 migration（建出 auth.users），因為有 2 個 FK 指向它。
+  #   docker compose --profile setup run --rm schema
+  schema:
+    profiles: ['setup']
+    image: postgres:17-alpine
+    depends_on:
+      auth:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ../../supabase/schema.sql:/schema.sql:ro
+      - ./init/load-schema.sh:/load-schema.sh:ro
+    entrypoint: ['sh', '/load-schema.sh']
+
+  # 一次性：從雲端搬資料。只讀雲端。要先跑過 schema。
+  #   docker compose --profile setup run --rm migrate
+  # CLOUD_DB_URL 放在 .env，例如 session pooler：
+  #   postgresql://postgres.<ref>:<password>@aws-1-ap-northeast-2.pooler.supabase.com:5432/postgres?sslmode=require
+  migrate:
+    profiles: ['setup']
+    image: postgres:17-alpine
+    depends_on:
+      auth:
+        condition: service_healthy
+    environment:
+      CLOUD_DB_URL: ${CLOUD_DB_URL:-}
+      TARGET_DB: ${TARGET_DB:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ./init/migrate-from-cloud.sh:/migrate-from-cloud.sh:ro
+    entrypoint: ['sh', '/migrate-from-cloud.sh']
+
+volumes:
+  db-data:

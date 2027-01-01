@@ -7,6 +7,7 @@ import { TechIcon } from '../../../components/TechIcon';
 import { formatDateInfo } from '../../../utils/format';
 import { useTechsQuery } from '../../keyword/queries';
 import { JobPreferenceReasonBadge } from './JobPreferenceReasonBadge';
+import { JobRemoteBadge } from './JobRemoteBadge';
 
 const TECH_STACK_CATEGORIES = ['language', 'framework', 'database'];
 
@@ -271,6 +272,7 @@ export const JobListItem = memo(function JobListItem({
             </span>
             {job.salary}
           </span>
+          <JobRemoteBadge remoteType={job.remote_type} />
           <span className="ml-auto inline-flex items-center gap-3">
             <span className="inline-flex items-center gap-1">
               <span

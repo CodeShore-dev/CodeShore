@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { RequireToCrawlJob } from '../@types';
 import { JobDetailOnHTML, JobOnAPI } from './@types';
-import { buildPersistItem, cookRawJob } from './formatter';
+import { buildPersistItem, cookRawJob, resolveLocation } from './formatter';
 
 // Drives task 4.4: `cake/formatter.ts` absorbs the "empty description ->
 // closed fallback" business decision that used to live in the OLD
@@ -18,9 +18,7 @@ import { buildPersistItem, cookRawJob } from './formatter';
 // DETAIL request. Note Cake's `id` comes directly from `path` (no
 // `getIdFromUrl` needed, unlike 104).
 
-function buildJobOnAPIFixture(
-  overrides: Partial<JobOnAPI> = {},
-): JobOnAPI {
+function buildJobOnAPIFixture(overrides: Partial<JobOnAPI> = {}): JobOnAPI {
   return {
     path: 'senior-backend-engineer',
     title: '資深後端工程師',
@@ -63,9 +61,7 @@ function buildJobOnAPIFixture(
   };
 }
 
-function buildDetailFixture(
-  overrides: Partial<JobDetailOnHTML> = {},
-): JobDetailOnHTML {
+function buildDetailFixture(overrides: Partial<JobDetailOnHTML> = {}): JobDetailOnHTML {
   return {
     description: '負責後端服務開發與維運',
     salary: '月薪 70,000 元以上',
@@ -75,9 +71,7 @@ function buildDetailFixture(
   };
 }
 
-function buildRequireToCrawlJobFields(
-  overrides: Partial<RequireToCrawlJob> = {},
-): RequireToCrawlJob {
+function buildRequireToCrawlJobFields(overrides: Partial<RequireToCrawlJob> = {}): RequireToCrawlJob {
   return {
     id: 'senior-backend-engineer',
     title: '資深後端工程師',
@@ -125,8 +119,7 @@ describe('cookRawJob (pure transform, pre-migration behavior preserved)', () => 
     expect(entry.job).toMatchObject({
       id: 'senior-backend-engineer',
       title: '資深後端工程師',
-      detail_link:
-        'https://www.cake.me/companies/cust-001/jobs/senior-backend-engineer',
+      detail_link: 'https://www.cake.me/companies/cust-001/jobs/senior-backend-engineer',
       location: '台北市信義區',
       description: '負責後端服務開發與維運\nTags: 後端, Node.js',
       company_id: 'cust-001',
@@ -139,6 +132,68 @@ describe('cookRawJob (pure transform, pre-migration behavior preserved)', () => 
       type: '軟體及網路相關業',
     });
     expect(entry.jobKeyword.id).toBe('senior-backend-engineer');
+  });
+});
+
+describe('cookRawJob remote_type', () => {
+  it.each([
+    ['100% 遠端工作', 'full'],
+    ['部分遠端工作', 'partial'],
+    ['', 'none'],
+  ] as const)('classifies detail.remote %j as %s', (remote, expected) => {
+    const job = {
+      ...buildJobOnAPIFixture(),
+      ...buildRequireToCrawlJobFields(),
+    };
+
+    const entry = cookRawJob(job, buildDetailFixture({ remote }));
+
+    expect(entry.job.remote_type).toBe(expected);
+  });
+});
+
+describe('resolveLocation (job.location is NOT NULL)', () => {
+  const noGeo = {
+    region_l: null,
+    city: null,
+    state_name: null,
+    zip: null,
+    street_address: null,
+  } as unknown as JobOnAPI['page']['geo'];
+  const withGeo = (geo: JobOnAPI['page']['geo'], locations: string[]) => ({
+    ...buildJobOnAPIFixture(),
+    page: { ...buildJobOnAPIFixture().page, geo },
+    locations,
+  });
+
+  it('keeps using the company address when Cake has one', () => {
+    const job = withGeo({ ...buildJobOnAPIFixture().page.geo, region_l: '松山區, 臺北市' }, ['信義區, 台北市, 台灣']);
+    expect(resolveLocation(job, { location: 'x' })).toBe('松山區, 臺北市');
+  });
+
+  it('falls back to the job location without the country when the company has no address', () => {
+    expect(
+      resolveLocation(withGeo(noGeo, ['信義區, 台北市, 台灣']), {
+        location: '',
+      }),
+    ).toBe('信義區, 台北市');
+  });
+
+  it('keeps a country-only location as is', () => {
+    expect(resolveLocation(withGeo(noGeo, ['台灣']), { location: '' })).toBe('台灣');
+  });
+
+  it('falls back to the detail page, then to an empty string, never null', () => {
+    expect(resolveLocation(withGeo(noGeo, []), { location: '竹東鎮, 新竹縣, 台灣' })).toBe('竹東鎮, 新竹縣');
+    expect(resolveLocation(withGeo(noGeo, []), { location: '' })).toBe('');
+  });
+
+  it('cookRawJob writes the fallback instead of null', () => {
+    const job = {
+      ...withGeo(noGeo, ['北投區, 台北市, 台灣']),
+      ...buildRequireToCrawlJobFields(),
+    };
+    expect(cookRawJob(job, buildDetailFixture()).job.location).toBe('北投區, 台北市');
   });
 });
 
@@ -256,9 +311,7 @@ describe('buildPersistItem (new CrawlRouterConfig.buildPersistItem callback, tas
     const result = buildPersistItem(['後端'])(item, detail);
 
     expect(result).toBeDefined();
-    expect(result?.job.description).toBe(
-      '負責後端服務開發與維運\nTags: 後端, Node.js',
-    );
+    expect(result?.job.description).toBe('負責後端服務開發與維運\nTags: 後端, Node.js');
     expect(result?.job.closed).toBe(false);
     expect(result?.job.id).toBe('senior-backend-engineer');
     // Normal case always carries company/jobKeyword (only the closed-fallback
@@ -432,11 +485,9 @@ describe('buildPersistItem (new CrawlRouterConfig.buildPersistItem callback, tas
     const detailC = buildDetailFixture({ description: '' });
 
     const build = buildPersistItem(['前端']);
-    const results = [
-      build(jobA, detailA),
-      build(jobB, detailB),
-      build(jobC, detailC),
-    ].filter((r): r is NonNullable<typeof r> => r !== undefined);
+    const results = [build(jobA, detailA), build(jobB, detailB), build(jobC, detailC)].filter(
+      (r): r is NonNullable<typeof r> => r !== undefined,
+    );
 
     // Count: 3 inputs -> 2 persisted items (jobC's skip case correctly
     // drops out, matching the OLD handler never pushing anything for it).
@@ -444,9 +495,7 @@ describe('buildPersistItem (new CrawlRouterConfig.buildPersistItem callback, tas
 
     const [resultA, resultB] = results;
     expect(resultA.job.id).toBe('frontend-engineer');
-    expect(resultA.job.description).toBe(
-      '負責前端介面開發\nTags: 前端',
-    );
+    expect(resultA.job.description).toBe('負責前端介面開發\nTags: 前端');
     expect(resultA.job.closed).toBe(false);
     expect(resultA.company?.id).toBe('cust-A');
     expect(resultA.company?.name).toBe('A 公司');
@@ -480,12 +529,8 @@ describe('buildPersistItem (new CrawlRouterConfig.buildPersistItem callback, tas
     const after = Date.now();
 
     expect(result?.job.closed).toBe(true);
-    const crawledAtTime = (
-      result?.job.crawled_at as unknown as Date
-    ).getTime();
-    const updatedAtTime = (
-      result?.job.updated_at as unknown as Date
-    ).getTime();
+    const crawledAtTime = (result?.job.crawled_at as unknown as Date).getTime();
+    const updatedAtTime = (result?.job.updated_at as unknown as Date).getTime();
     expect(crawledAtTime).toBeGreaterThanOrEqual(before);
     expect(crawledAtTime).toBeLessThanOrEqual(after);
     expect(updatedAtTime).toBeGreaterThanOrEqual(before);
@@ -508,9 +553,7 @@ describe('buildPersistItem (new CrawlRouterConfig.buildPersistItem callback, tas
     const after = Date.now();
 
     expect(result?.job.closed).toBe(true);
-    const crawledAtTime = (
-      result?.job.crawled_at as unknown as Date
-    ).getTime();
+    const crawledAtTime = (result?.job.crawled_at as unknown as Date).getTime();
     expect(crawledAtTime).toBeGreaterThanOrEqual(before);
     expect(crawledAtTime).toBeLessThanOrEqual(after);
     expect(result?.job.updated_at).toEqual(existingItem.updated_at);

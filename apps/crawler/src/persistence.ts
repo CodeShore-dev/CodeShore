@@ -8,11 +8,7 @@ import {
   createJobSourceURLs,
   upsertJobSourceURL,
 } from '@codeshore/data-utils';
-import type {
-  SourceLocation,
-  SourceRegistry,
-  SyncRepository,
-} from '@codeshore/sync-core';
+import type { SourceLocation, SourceRegistry, SyncRepository } from '@codeshore/sync-core';
 
 /**
  * `apps/crawler` 端符合 `@codeshore/sync-core` 抽象介面合約的持久化邏輯,以既有
@@ -34,15 +30,7 @@ import type {
 /** 既有 Job 的最小中繼資訊,對應原 `apps/crawler/src/@types.ts` 的 `ExistingJob`。 */
 export type ExistingJobMeta = Pick<
   SupabaseTable.Job,
-  | 'id'
-  | 'updated_at'
-  | 'created_at'
-  | 'title'
-  | 'description'
-  | 'location'
-  | 'salary'
-  | 'salary_manual'
-  | 'closed'
+  'id' | 'updated_at' | 'created_at' | 'title' | 'description' | 'location' | 'salary' | 'salary_manual' | 'closed'
 >;
 
 /**
@@ -54,8 +42,7 @@ export type ExistingJobMeta = Pick<
  * handler 的分支邏輯)只有 job 欄位需要更新,原邏輯本就只 push 進
  * `pendingJobs`、不寫入 company/jobKeyword,此處放寬型別以忠實重現該行為。
  */
-export type PersistItem = Omit<Entry, 'company' | 'jobKeyword'> &
-  Partial<Pick<Entry, 'company' | 'jobKeyword'>>;
+export type PersistItem = Omit<Entry, 'company' | 'jobKeyword'> & Partial<Pick<Entry, 'company' | 'jobKeyword'>>;
 
 // 模組層級記憶化:整個 `apps/crawler` 行程生命週期內,無論被哪個 router 實例
 // 呼叫幾次,底層 Supabase 查詢最多只會執行一次。104 與 Cake 兩個 router 設定物件
@@ -78,8 +65,7 @@ export const syncRepository: SyncRepository<PersistItem, ExistingJobMeta> = {
     if (!existingMetaPromise) {
       existingMetaPromise = new JobService()
         .fetchAll({
-          select:
-            'id, updated_at, created_at, title, description, location, salary, salary_manual, closed',
+          select: 'id, updated_at, created_at, title, description, location, salary, salary_manual, closed',
         })
         .then(({ result }) => {
           const map = new Map<string, ExistingJobMeta>();
@@ -106,22 +92,46 @@ export const syncRepository: SyncRepository<PersistItem, ExistingJobMeta> = {
 
     const companies = entities
       .map(item => item.company)
-      .filter((company): company is SupabaseTable.Company =>
-        Boolean(company),
-      );
+      .filter((company): company is SupabaseTable.Company => Boolean(company));
     const jobs = entities.map(item => item.job);
     const jobKeywords = entities
       .map(item => item.jobKeyword)
-      .filter((jobKeyword): jobKeyword is SupabaseTable.Job_.Keyword =>
-        Boolean(jobKeyword),
-      );
+      .filter((jobKeyword): jobKeyword is SupabaseTable.Job_.Keyword => Boolean(jobKeyword));
+
+    // supabase-js 的 upsert 失敗時不會 throw,只回傳 `{ error }`。以前這裡
+    // 沒看回傳值,一筆壞資料(例如 location 是 null)就讓整批默默寫不進去,
+    // log 上看不出任何異狀。這裡只印出來、不 throw,維持原本「這批失敗不影響
+    // 下一批」的行為。
+    const report = (table: string, ids: string[], result: { error?: { message: string } | null } | undefined) => {
+      const error = result?.error;
+      if (error) {
+        console.error(
+          `upsertEntities: ${table} upsert failed for ${ids.length} row(s) (${ids.join(', ')}): ${error.message}`,
+        );
+      }
+    };
 
     if (companies.length > 0) {
-      await new CompanyService().upsert(companies);
+      const result = await new CompanyService().upsert(companies);
+      report(
+        'company',
+        companies.map(c => c.id),
+        result,
+      );
     }
-    await new JobService().upsert(jobs);
+    const jobResult = await new JobService().upsert(jobs);
+    report(
+      'job',
+      jobs.map(j => j.id),
+      jobResult,
+    );
     if (jobKeywords.length > 0) {
-      await new JobKeywordService().upsert(jobKeywords);
+      const result = await new JobKeywordService().upsert(jobKeywords);
+      report(
+        'job_keyword',
+        jobKeywords.map(k => k.id),
+        result,
+      );
     }
   },
 };
@@ -186,11 +196,7 @@ export const sourceRegistry: SourceRegistry = {
    * 更新某來源某分頁的最終狀態。對應原 `handler.ts`/`persistence.ts` 的
    * `onListPageResolved` 呼叫 `upsertJobSourceURL` 的部分。
    */
-  markSourceStatus(
-    url: string,
-    pageIndex: number,
-    status: 'completed' | 'failed',
-  ): Promise<void> {
+  markSourceStatus(url: string, pageIndex: number, status: 'completed' | 'failed'): Promise<void> {
     return upsertJobSourceURL(url, pageIndex, status).then(() => undefined);
   },
 

@@ -1,3 +1,5 @@
+import type { JobRemoteType } from '@codeshore/data-types';
+
 import type { CompanyFilterEntry } from './jobFilterStore';
 
 export interface JobWhereInput {
@@ -9,6 +11,8 @@ export interface JobWhereInput {
   selectedTags: string[];
   excludedTags: string[];
   techOperator: 'and' | 'or';
+  // Optional so filter snapshots saved before this field existed still work.
+  remoteTypes?: JobRemoteType[];
 }
 
 const HAS_SALARY_WHERE = [
@@ -84,6 +88,12 @@ export function deriveJobWhere(
 
   if (input.selectedLocations.length > 0) {
     where.location = { in: `(${input.selectedLocations.join(',')})` };
+  }
+
+  // Jobs whose remote_type is still NULL (not crawled since the column was
+  // added) match no remote filter value.
+  if (input.remoteTypes && input.remoteTypes.length > 0) {
+    where.remote_type = { in: `(${input.remoteTypes.join(',')})` };
   }
 
   return where;

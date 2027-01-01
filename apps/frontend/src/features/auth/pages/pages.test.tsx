@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { consumeReturnUrl } from '../returnUrl';
+import { env } from '../../../config/env';
 import { useAuthStore } from '../authStore';
+import { consumeReturnUrl } from '../returnUrl';
 import { AuthCallbackPage } from './AuthCallbackPage';
 import { LoginPage } from './LoginPage';
 
@@ -73,6 +74,43 @@ describe('LoginPage', () => {
     );
 
     expect(screen.getByText('Home Page')).toBeInTheDocument();
+  });
+});
+
+describe('LoginPage in the self-host build (VITE_LOCAL_LOGIN=true)', () => {
+  const mutableEnv = env as { localLogin: boolean };
+
+  beforeEach(() => {
+    mutableEnv.localLogin = true;
+  });
+
+  afterEach(() => {
+    mutableEnv.localLogin = false;
+  });
+
+  it('shows only the local sign-in button, no OAuth buttons', () => {
+    render(
+      <MemoryRouter>
+        <LoginPage />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('button', { name: '本機登入' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /繼續使用 Google/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /繼續使用 GitHub/ })).not.toBeInTheDocument();
+  });
+
+  it('starts the local sign-in flow when the button is clicked', () => {
+    const loginLocally = vi.fn();
+    useAuthStore.setState({ loginLocally });
+
+    render(
+      <MemoryRouter>
+        <LoginPage />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: '本機登入' }));
+
+    expect(loginLocally).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -155,4 +193,3 @@ describe('AuthCallbackPage', () => {
     expect(await screen.findByText('Home Page')).toBeInTheDocument();
   });
 });
-

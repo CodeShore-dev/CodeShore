@@ -1,13 +1,32 @@
 import { Entry, SupabaseTable } from '@codeshore/data-types';
-import {
-  parseKeywordsOut,
-  parseSalary,
-} from '@codeshore/shared-utils';
+import { parseKeywordsOut, parseRemoteType, parseSalary } from '@codeshore/shared-utils';
 
 import { RequireToCrawlJob } from '../@types';
 import { ComparableJobFields, hasJobFieldsChanged } from '../job-diff';
 import { PersistItem } from '../persistence';
 import { JobDetailOnHTML, JobOnAPI } from './@types';
+
+const stripCountry = (value: string) => value.replace(/,\s*(台灣|臺灣|Taiwan)$/i, '').trim();
+
+/**
+ * `job.location` 是 NOT NULL。優先用公司地址(`page.geo.region_l`,例如
+ * 「松山區, 臺北市」);有些公司在 Cake 上沒填地址,這時 `region_l` 是 null,
+ * 改用職缺自己的地點(「信義區, 台北市, 台灣」去掉國名),再退回詳情頁上的
+ * 地點,最後才是空字串。寫入 null 會讓整批 upsert 失敗,連帶同批其他職缺
+ * 也存不進去。
+ */
+export function resolveLocation(
+  job: Pick<JobOnAPI, 'page' | 'locations'>,
+  detail: Pick<JobDetailOnHTML, 'location'>,
+): string {
+  const candidates = [job.page?.geo?.region_l, job.locations?.[0], detail.location];
+  for (const candidate of candidates) {
+    if (typeof candidate === 'string' && candidate.trim() !== '') {
+      return stripCountry(candidate) || candidate.trim();
+    }
+  }
+  return '';
+}
 
 export function cookRawJob(
   job: JobOnAPI & RequireToCrawlJob,
@@ -17,9 +36,8 @@ export function cookRawJob(
   const now = new Date();
   const salary = detail.salary;
   const title = job.title;
-  const location = job.page.geo.region_l;
-  const description =
-    detail.description + `\nTags: ${job.tags.join(', ')}`;
+  const location = resolveLocation(job, detail);
+  const description = detail.description + `\nTags: ${job.tags.join(', ')}`;
   const company_id = job.page.path;
   const existingItem = job.existingItem;
 
@@ -65,6 +83,9 @@ export function cookRawJob(
       company_id,
       salary,
       ...parseSalary(salary),
+      // 只有新職缺會進到這裡(引擎只替 needToCreate 的項目開詳情頁),既有職缺的
+      // remote_type 由 re-crawl(staleness-sync.ts)補上。
+      remote_type: parseRemoteType(detail.remote),
       created_at: job.needToCreate ? now : existingItem?.created_at,
       crawled_at,
       updated_at,
@@ -79,10 +100,7 @@ export function cookRawJob(
     },
     jobKeyword: {
       id: job.id,
-      ...parseKeywordsOut(
-        detail.description,
-        allGroupKeywords,
-      ),
+      ...parseKeywordsOut(detail.description, allGroupKeywords),
       // AI 分批流程(generateJobKeywordsFromLines)才是 keyword_groups 的真正
       // 來源,每次執行會整表重新推導並覆蓋此值;爬蟲端只需滿足 NOT NULL。
       keyword_groups: [],
@@ -118,10 +136,7 @@ export function cookRawJob(
  */
 export const buildPersistItem =
   (allGroupKeywords: string[] = []) =>
-  (
-    job: JobOnAPI & RequireToCrawlJob,
-    detail: JobDetailOnHTML,
-  ): PersistItem | undefined => {
+  (job: JobOnAPI & RequireToCrawlJob, detail: JobDetailOnHTML): PersistItem | undefined => {
     if (detail.description) {
       return cookRawJob(job, detail, allGroupKeywords);
     }
@@ -137,8 +152,7 @@ export const buildPersistItem =
         crawled_at: now,
         // 只有「本來未關閉」才是真正的異動(需求 2.2);已經是 closed 的職缺
         // 這次仍抓不到描述,不算新異動,`updated_at` 維持原值(需求 2.3)。
-        updated_at:
-          job.existingItem.closed !== true ? now : job.existingItem.updated_at,
+        updated_at: job.existingItem.closed !== true ? now : job.existingItem.updated_at,
         closed: true,
       } as SupabaseTable.Job,
     };

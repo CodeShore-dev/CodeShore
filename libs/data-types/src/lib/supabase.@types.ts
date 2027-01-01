@@ -25,6 +25,11 @@ export type AiSuggestionWorkflow =
 export type AiSuggestionAction = 'insert' | 'update' | 'delete';
 export type AiSuggestionStatus = 'pending' | 'approved' | 'rejected';
 
+// `job.remote_type` 的值（見 supabase/migrations/20261123000000_alter_job_add_remote_type.sql
+// 的 CHECK 約束）。'full' = 完全遠端、'partial' = 部分遠端、'none' = 無遠端；
+// 欄位為 NULL 表示「尚未判定」（新增欄位後還沒被 crawl / re-crawl 處理過）。
+export type JobRemoteType = 'full' | 'partial' | 'none';
+
 export namespace SupabaseTable {
   // 對應新的 supabase/migrations/*_create_ai_llm_setting.sql（在已完成的
   // ai-database-maintenance-workflow spec 之上，為 OpenRouter LLM 供應商切換
@@ -58,6 +63,7 @@ export namespace SupabaseTable {
       updated_at?: Date;
       created_at?: Date;
       salary_manual?: boolean;
+      remote_type?: JobRemoteType | null;
     }
   >;
 

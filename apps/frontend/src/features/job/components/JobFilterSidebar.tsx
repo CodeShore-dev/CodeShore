@@ -5,6 +5,7 @@ import { JobCompanyFilterPanel } from './JobCompanyFilterPanel';
 import { JobFilterFollowButton } from './JobFilterFollowButton';
 import { JobTechFilterPanel } from './JobTechFilterPanel';
 import { JobLocationFilterPanel } from './JobLocationFilterPanel';
+import { JobRemoteFilterPanel } from './JobRemoteFilterPanel';
 import { JobSalaryFilterPanel } from './JobSalaryFilterPanel';
 
 // Job filter sidebar content (task 7.5), ported from JobFilterSidebar.vue.
@@ -36,6 +37,7 @@ export function JobFilterSidebar() {
       <JobCompanyFilterPanel />
       <JobTechFilterPanel />
       <JobLocationFilterPanel />
+      <JobRemoteFilterPanel />
       <JobSalaryFilterPanel />
     </div>
   );

@@ -32,6 +32,7 @@ export function JobFilterFollowButton() {
   const salaryFilter = useJobFilterStore(s => s.salaryFilter);
   const salaryAmount = useJobFilterStore(s => s.salaryAmount);
   const selectedLocations = useJobFilterStore(s => s.selectedLocations);
+  const remoteTypes = useJobFilterStore(s => s.remoteTypes);
 
   const selectedTags = useKeywordFilterStore(s => s.selectedTags);
   const excludedTags = useKeywordFilterStore(s => s.excludedTags);
@@ -58,6 +59,7 @@ export function JobFilterFollowButton() {
       selectedTags,
       excludedTags,
       techOperator: keywordOperator,
+      remoteTypes,
     }),
     [
       searchText,
@@ -68,6 +70,7 @@ export function JobFilterFollowButton() {
       selectedTags,
       excludedTags,
       keywordOperator,
+      remoteTypes,
     ],
   );
 

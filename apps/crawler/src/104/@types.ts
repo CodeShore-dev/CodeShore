@@ -164,4 +164,9 @@ export type JobDetailOnHTML = {
   description: string;
   salary: string;
   location: string;
+  /**
+   * 詳情頁上的遠端工作原文,交給 `parseRemoteType` 分類。
+   * `null` = 頁面上找不到遠端資訊(呼叫端保留既有值)。
+   */
+  remote?: string | null;
 };

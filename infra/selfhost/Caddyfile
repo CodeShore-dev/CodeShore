@@ -1,0 +1,25 @@
+# 取代 Supabase 的 Kong：做路徑分流與 CORS，保留 supabase-js 預期的 /rest/v1 與 /auth/v1。
+# handle_path 會先拿掉前綴再轉送。
+:8000 {
+	# CORS：跟雲端 Kong 一樣允許任何 origin。supabase-js 不用 cookie，所以不開 credentials。
+	# Allow-Headers 回傳瀏覽器要求的清單，因為 "*" 不包含 Authorization。
+	# defer：等 upstream 回應後才寫入，蓋掉 upstream 自己帶的 CORS header，避免重複。
+	header {
+		Access-Control-Allow-Origin "*"
+		Access-Control-Allow-Methods "GET, POST, PUT, PATCH, DELETE, OPTIONS"
+		Access-Control-Allow-Headers "{http.request.header.Access-Control-Request-Headers}"
+		Access-Control-Expose-Headers "Content-Range, X-Total-Count"
+		Access-Control-Max-Age "3600"
+		defer
+	}
+
+	handle_path /rest/v1/* {
+		reverse_proxy rest:3000
+	}
+	handle_path /auth/v1/* {
+		reverse_proxy auth:9999
+	}
+	handle {
+		respond "not found" 404
+	}
+}

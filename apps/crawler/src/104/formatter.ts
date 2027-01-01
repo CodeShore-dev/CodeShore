@@ -2,6 +2,7 @@ import { Entry, SupabaseTable } from '@codeshore/data-types';
 import { getIdFromUrl } from '@codeshore/crawler-core';
 import {
   parseKeywordsOut,
+  parseRemoteType,
   parseSalary,
 } from '@codeshore/shared-utils';
 
@@ -68,6 +69,9 @@ export function cookRawJob(
       company_id,
       salary,
       ...parseSalary(salary),
+      // 只有新職缺會進到這裡(引擎只替 needToCreate 的項目開詳情頁),既有職缺的
+      // remote_type 由 re-crawl(staleness-sync.ts)補上。
+      remote_type: parseRemoteType(detail.remote),
       closed: false,
     },
     company: {

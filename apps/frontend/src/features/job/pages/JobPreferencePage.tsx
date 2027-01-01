@@ -54,10 +54,12 @@ export function JobPreferencePage() {
   const salaryFilter = useJobFilterStore(s => s.salaryFilter);
   const salaryAmount = useJobFilterStore(s => s.salaryAmount);
   const selectedLocations = useJobFilterStore(s => s.selectedLocations);
+  const remoteTypes = useJobFilterStore(s => s.remoteTypes);
   const setSearchText = useJobFilterStore(s => s.setSearchText);
   const setSalaryFilter = useJobFilterStore(s => s.setSalaryFilter);
   const setSalaryAmount = useJobFilterStore(s => s.setSalaryAmount);
   const setSelectedLocations = useJobFilterStore(s => s.setSelectedLocations);
+  const setRemoteTypes = useJobFilterStore(s => s.setRemoteTypes);
 
   // Keyword filter state.
   const selectedTags = useKeywordFilterStore(s => s.selectedTags);
@@ -78,6 +80,7 @@ export function JobPreferencePage() {
     selectedTags,
     excludedTags,
     techOperator: keywordOperator,
+    remoteTypes,
   });
   const orders = jobListOrders(listViewPreference, sort);
 
@@ -146,6 +149,7 @@ export function JobPreferencePage() {
     salaryAmount.amount !== null ||
     !!searchText ||
     selectedLocations.length > 0 ||
+    remoteTypes.length > 0 ||
     companyFilters.length > 0;
 
   const clearAllFilters = () => {
@@ -158,6 +162,7 @@ export function JobPreferencePage() {
     setSalaryAmount({ type: '', amount: null });
     setSearchText('');
     setSelectedLocations([]);
+    setRemoteTypes([]);
     useJobFilterStore.setState({ companyFilters: [], page: 1 });
   };
 

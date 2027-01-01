@@ -24,27 +24,25 @@ No manual browser interaction is required from the user.
 ## Inputs
 
 - **URLs** (optional): one or more Cake.me jobs URLs with filters already applied.
-  If the user gives no URL, capture both default URLs below.
+  If the user gives no URL, capture the default URL below.
 
-### Default filter URLs
+### Default filter URL
 
-Capture both. Each URL is a separate list. Each list has its own page count.
-
-1. 台北市 (Taipei City):
-
-```
-https://www.cake.me/jobs/for-it/in-%E5%8F%B0%E5%8C%97%E5%B8%82-%E5%8F%B0%E7%81%A3?seniority_levels=mid_senior_level&order=latest
-```
-
-2. 新北市 (New Taipei City):
+Capture this one URL only. It lists IT jobs in Taiwan that allow remote work (optional,
+full, or partial), sorted by latest:
 
 ```
-https://www.cake.me/jobs/for-it/in-%E6%96%B0%E5%8C%97%E5%B8%82-%E5%8F%B0%E7%81%A3?seniority_levels=mid_senior_level&order=latest
+https://www.cake.me/dashboard?order=latest&locations=Taiwan&professions=it&remote=optional_remote_work%2Cfull_remote_work%2Cpartial_remote_work
 ```
 
-The two lists overlap in page numbers. This is correct. The handoff file identifies each
-page by the pair `(sourceUrl, pageIndex)`, and `sourceUrl` keeps the full URL with its
-`page` parameter. Therefore page 1 of Taipei and page 1 of New Taipei do not collide.
+`/dashboard` requires a signed-in Cake account. Without a session, Cake redirects to
+`/users/sign-in`. The Chrome tab uses the user's own sign-in, so the user must be signed
+in to Cake in Chrome. If Step 3 lands on the sign-in page, stop. Tell the user to sign in.
+
+If the user gives more than one URL, each URL is a separate list with its own page
+count. The handoff file identifies each page by the pair `(sourceUrl, pageIndex)`, and
+`sourceUrl` keeps the full URL with its `page` parameter. Therefore pages of different
+lists do not collide.
 
 ## Method
 
@@ -90,7 +88,7 @@ failure to the user.
 
 ### Step 5 — Fetch all pages of each URL in batches
 
-Process one target URL at a time. Finish all pages of URL 1 before you start URL 2.
+Process one target URL at a time. Finish all pages of one URL before you start the next URL.
 
 The javascript_tool has a ~45-second timeout. Process 4–5 pages per call.
 
@@ -232,6 +230,7 @@ crawl-from-file=apps/crawler/cake-handoff.json force
 | Symptom | Action |
 |---|---|
 | `__NEXT_DATA__` not found on probe | Wait 3s, reload, retry once |
+| Tab lands on `/users/sign-in` | Stop; ask the user to sign in to Cake in Chrome |
 | HTTP 503 on a page | Log and skip; fill the gap in Step 6 |
 | Tool timeout mid-batch | Check how many pages were saved; reduce batch size |
 | Download returns fewer pages than expected | Re-check STATUS; re-run batch for missing pages |
@@ -245,8 +244,7 @@ Report to user (in Traditional Chinese):
 
 ```
 ✅ 已擷取 [K] 個列表網址、[N] 頁，共 [M] 筆職缺
-  - 台北市：[N1] 頁
-  - 新北市：[N2] 頁
+  - [每個列表網址]：[Ni] 頁
 cake-handoff.json 已下載到下載資料夾
 
 執行以下指令開始塞入：

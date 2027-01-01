@@ -59,6 +59,10 @@ export function buildJobListSearchParams(
     params.set('locations', snapshot.selectedLocations.join(','));
   }
 
+  if (snapshot.remoteTypes?.length) {
+    params.set('remote', snapshot.remoteTypes.join(','));
+  }
+
   const includeNames = snapshot.companyFilters
     .filter(entry => entry.mode === 'include')
     .map(entry => entry.name);
